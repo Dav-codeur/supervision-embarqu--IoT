@@ -154,3 +154,5 @@ secrets.h
 # Fichiers système
 .DS_Store
 Thumbs.db
+
+.vscode/
