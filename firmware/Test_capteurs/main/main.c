@@ -11,7 +11,7 @@
 #include "esp_adc/adc_oneshot.h"
 #include "esp_log.h"
 
-#define USE_DHT11 0
+#define USE_DHT11 1
 
 #if USE_DHT11
 #include "dht.h"
