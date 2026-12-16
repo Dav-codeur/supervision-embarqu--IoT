@@ -156,3 +156,5 @@ secrets.h
 Thumbs.db
 
 .vscode/
+
+/backend/mosquitto/config/passwd
