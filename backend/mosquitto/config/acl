@@ -1,0 +1,13 @@
+# Droits d'accès par utilisateur
+
+user esp32-node-01
+topic write iot/esp32-node-01/telemetry
+topic write iot/esp32-node-01/event
+topic write iot/esp32-node-01/status
+topic read  iot/esp32-node-01/config
+
+user backend
+topic read  iot/+/telemetry
+topic read  iot/+/event
+topic read  iot/+/status
+topic write iot/+/config
