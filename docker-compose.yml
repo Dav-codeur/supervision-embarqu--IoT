@@ -1,0 +1,43 @@
+# À placer à la racine du projet (supervision-embarqué-IoT/).
+# Fichiers attendus :
+#   backend/mosquitto/config/mosquitto.conf
+#   backend/mosquitto/config/acl
+#   backend/mosquitto/config/passwd   (généré avec mosquitto_passwd, jamais versionné)
+#   backend/db/schema.sql
+#   .env                              (copie de .env.example, jamais versionné)
+
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: mosquitto
+    restart: unless-stopped
+    ports:
+      - "1883:1883"
+      # Étape B (TLS) : décommenter et configurer le listener 8883 dans mosquitto.conf
+      # - "8883:8883"
+    volumes:
+      - ./backend/mosquitto/config:/mosquitto/config
+      - mosquitto_data:/mosquitto/data
+      - mosquitto_log:/mosquitto/log
+
+  postgres:
+    image: postgres:16
+    container_name: postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "127.0.0.1:5433:5432"
+      
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./backend/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+
+  # Le service backend FastAPI sera ajouté ici en phase 3.
+
+volumes:
+  mosquitto_data:
+  mosquitto_log:
+  pg_data:
