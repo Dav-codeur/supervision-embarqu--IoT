@@ -87,12 +87,16 @@ static void sampling_task(void *arg)
             mqtt_link_send("telemetry", msg);
         }
 
-        ESP_LOGI(TAG, "T=%.0f C  H=%.0f %%  sol=%d  mvt=%d  | mqtt=%s  tampon=%lu  perdus=%lu  heap=%lu",
-                 s.temperature_c, s.humidity_pct, s.soil_raw, s.motion,
+        char t_txt[16] = "--", h_txt[16] = "--";
+        if (s.dht_state == SENSOR_OK) {
+            snprintf(t_txt, sizeof(t_txt), "%.0f C", s.temperature_c);
+            snprintf(h_txt, sizeof(h_txt), "%.0f %%", s.humidity_pct);
+        }
+        ESP_LOGI(TAG, "T=%s  H=%s (dht11:%s)  sol=%d  mvt=%d  | mqtt=%s  tampon=%lu  perdus=%lu  heap=%lu",
+                 t_txt, h_txt, sensor_state_str(s.dht_state), s.soil_raw, s.motion,
                  mqtt_link_is_connected() ? "ok" : "HORS LIGNE",
                  (unsigned long)mqtt_link_buffered(), (unsigned long)mqtt_link_dropped(),
                  (unsigned long)esp_get_free_heap_size());
-
         /* vTaskDelayUntil garde une période régulière, même si la lecture a pris du temps. */
         vTaskDelayUntil(&last_wake, pdMS_TO_TICKS(CONFIG_NODE_SAMPLE_PERIOD_S * 1000));
     }
