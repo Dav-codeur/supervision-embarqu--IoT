@@ -1,0 +1,9 @@
+# Valeurs de configuration appliquees a la creation du projet (avant menuconfig).
+# Ce fichier est versionne dans Git, contrairement a "sdkconfig" qui contient
+# tes mots de passe Wi-Fi et MQTT.
+
+# Partition d'application de 1,5 Mo (la valeur par defaut, 1 Mo, est juste avec Wi-Fi + MQTT)
+CONFIG_PARTITION_TABLE_SINGLE_APP_LARGE=y
+
+# Resynchronisation SNTP toutes les 15 minutes (900000 ms) pour limiter la derive de l'horloge
+CONFIG_LWIP_SNTP_UPDATE_DELAY=900000

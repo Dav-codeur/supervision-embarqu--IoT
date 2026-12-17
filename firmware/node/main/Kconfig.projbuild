@@ -1,0 +1,71 @@
+menu "Node configuration"
+
+    config NODE_DEVICE_ID
+        string "Identifiant de la carte (device_id)"
+        default "esp32-node-01"
+        help
+            Doit etre identique au nom d'utilisateur MQTT declare dans le
+            fichier acl du broker et a la ligne de la table devices.
+
+    config NODE_WIFI_SSID
+        string "Nom du reseau Wi-Fi (SSID, 2.4 GHz)"
+        default ""
+
+    config NODE_WIFI_PASSWORD
+        string "Mot de passe Wi-Fi"
+        default ""
+
+    config NODE_MQTT_URI
+        string "URI du broker MQTT"
+        default "mqtt://192.168.1.10:1883"
+        help
+            Adresse IP de ton PC (commande ipconfig) et port du broker.
+            Exemple : mqtt://192.168.1.25:1883
+
+    config NODE_MQTT_USER
+        string "Utilisateur MQTT"
+        default "esp32-node-01"
+
+    config NODE_MQTT_PASSWORD
+        string "Mot de passe MQTT"
+        default ""
+
+    config NODE_NTP_SERVER
+        string "Serveur de temps (NTP)"
+        default "pool.ntp.org"
+
+    config NODE_SAMPLE_PERIOD_S
+        int "Periode d'echantillonnage (secondes)"
+        range 2 3600
+        default 5
+        help
+            Le DHT11 ne peut pas etre lu plus d'une fois par seconde.
+
+    config NODE_BUFFER_SLOTS
+        int "Messages gardes en memoire quand le reseau est coupe"
+        range 10 500
+        default 100
+        help
+            Quand le Wi-Fi ou le broker est indisponible, les messages
+            attendent dans ce tampon. Plein : le plus ancien est jete.
+
+    config NODE_GPIO_DHT
+        int "GPIO du DHT11"
+        default 4
+
+    config NODE_GPIO_SOIL
+        int "GPIO du capteur d'humidite du sol (doit etre une broche ADC1)"
+        default 5
+
+    config NODE_GPIO_PIR
+        int "GPIO du capteur de mouvement PIR"
+        default 6
+
+    config NODE_RFID_ENABLED
+        bool "Activer le lecteur RFID RC522"
+        default n
+        help
+            A activer une fois le lecteur soude et le code RFID integre
+            dans rfid.c.
+
+endmenu
