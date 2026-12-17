@@ -1,10 +1,11 @@
 # Dependances telechargees automatiquement depuis le registre de composants
 # (dans le dossier managed_components/) lors du premier "idf.py build".
 dependencies:
-  esp-idf-lib/dht: "*"        # driver DHT11 (celui de ton programme de test)
+  esp-idf-lib/dht: '*'        # driver DHT11 (celui de ton programme de test)
   espressif/cjson:            # JSON : n'est plus integre a ESP-IDF a partir de la 6.0
-    version: "*"
+    version: '*'
     rules:
-      - if: "idf_version >=6.0"
+    - if: idf_version >=6.0
   # Pour le RFID, quand tu integreras ton code teste :
   #   idf.py add-dependency "abobija/rc522"
+  espressif/mqtt: '*'
