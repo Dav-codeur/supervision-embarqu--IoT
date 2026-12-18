@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     # minutes, le broker garde les messages QoS 1 et les lui remet au retour.
     mqtt_client_id: str = "backend-ingest"
 
+    # Dossier de l'interface web (dans le conteneur : monté depuis ./frontend)
+    frontend_dir: str = "/srv/frontend"
+
     # Tolérance sur l'horodatage envoyé par la carte (secondes dans le futur)
     max_future_skew_s: int = 300
 

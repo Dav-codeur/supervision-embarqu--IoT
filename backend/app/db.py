@@ -251,6 +251,40 @@ async def list_telemetry(
     )
 
 
+def bucket_seconds(hours: float, max_points: int = 400) -> float:
+    """Largeur (en secondes) des tranches de temps pour tenir en ~max_points points.
+
+    Une carte envoie une trame toutes les 5 s : 24 h = 17 280 trames, trop pour un
+    graphique. On regroupe donc par tranches et on affiche la moyenne de chacune.
+    """
+    return max(5.0, hours * 3600 / max_points)
+
+
+async def telemetry_series(
+    pool: asyncpg.Pool, device_id: str, hours: float
+) -> dict[str, Any]:
+    """Séries agrégées pour les graphiques (moyenne par tranche, mouvement = max)."""
+    bucket = bucket_seconds(hours)
+    rows = await pool.fetch(
+        """
+        SELECT date_bin(make_interval(secs => $3::float8), device_ts,
+                        TIMESTAMPTZ '2001-01-01') AS t,
+               avg((sensors->>'temperature_c')::float8) AS temperature_c,
+               avg((sensors->>'humidity_pct')::float8)  AS humidity_pct,
+               avg((sensors->>'soil_raw')::float8)      AS soil_raw,
+               max((sensors->>'motion')::int)           AS motion,
+               avg(rssi_dbm)::float8                    AS rssi_dbm,
+               avg(anomaly_score)::float8               AS anomaly_score,
+               count(*)                                 AS n
+        FROM telemetry_data
+        WHERE device_id = $1 AND device_ts >= now() - $2::float8 * interval '1 hour'
+        GROUP BY 1 ORDER BY 1
+        """,
+        device_id, hours, bucket,
+    )
+    return {"bucket_s": bucket, "points": _rows(rows)}
+
+
 async def list_events(
     pool: asyncpg.Pool, device_id: Optional[str], limit: int
 ) -> list[dict[str, Any]]:

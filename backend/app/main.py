@@ -8,9 +8,11 @@ import asyncio
 import contextlib
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Optional
 
 from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.staticfiles import StaticFiles
 
 from . import db
 from .config import settings
@@ -74,6 +76,16 @@ async def get_telemetry(
     return await db.list_telemetry(request.app.state.pool, device_id, limit)
 
 
+@app.get("/api/telemetry/series")
+async def get_series(
+    request: Request,
+    device_id: str,
+    hours: float = Query(1, gt=0, le=168),
+):
+    """Mesures regroupées par tranches de temps, pour les graphiques (jusqu'à 7 jours)."""
+    return await db.telemetry_series(request.app.state.pool, device_id, hours)
+
+
 @app.get("/api/events")
 async def get_events(
     request: Request,
@@ -100,3 +112,13 @@ async def acknowledge(request: Request, anomaly_id: int, body: AcknowledgeReques
     if row is None:
         raise HTTPException(status_code=404, detail="Alerte introuvable ou déjà acquittée")
     return row
+
+
+# Interface web : les fichiers du dossier frontend/ sont servis à la racine (http://localhost:8000/).
+# Ce montage doit rester EN DERNIER : il répond à toutes les adresses non reconnues avant lui,
+# donc il ne doit pas masquer /api/... ni /health.
+_frontend = Path(settings.frontend_dir)
+if _frontend.is_dir():
+    app.mount("/", StaticFiles(directory=_frontend, html=True), name="frontend")
+else:
+    log.warning("Dossier frontend introuvable (%s) : l'interface web est désactivée", _frontend)
