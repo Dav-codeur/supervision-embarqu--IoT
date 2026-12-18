@@ -61,6 +61,10 @@ services:
       MQTT_PORT: 1883
       MQTT_USER: ${MQTT_USER}
       MQTT_PASSWORD: ${MQTT_PASSWORD}
+    volumes:
+      # Interface web : un simple dossier monté en lecture seule. Modifier un fichier
+      # HTML/JS/CSS s'applique au simple rechargement de la page, sans reconstruire l'image.
+      - ./frontend:/srv/frontend:ro
     ports:
       - "127.0.0.1:8000:8000"          # accessible depuis ton PC uniquement
 
