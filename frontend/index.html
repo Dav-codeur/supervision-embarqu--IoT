@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Supervision embarquée</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>Supervision embarquée</h1>
+    <div class="pills" aria-label="État du service">
+      <span class="pill" id="pill-api"><i></i>API</span>
+      <span class="pill" id="pill-mqtt"><i></i>MQTT</span>
+      <span class="pill" id="pill-db"><i></i>Base</span>
+    </div>
+    <span class="muted small" id="updated">—</span>
+  </header>
+
+  <div class="banner" id="banner" hidden></div>
+
+  <main>
+    <section aria-labelledby="h-devices">
+      <h2 id="h-devices">Équipements</h2>
+      <div class="devices" id="devices"></div>
+    </section>
+
+    <section aria-labelledby="h-now">
+      <h2 id="h-now">Dernière mesure <span class="muted small" id="now-age"></span></h2>
+      <div class="tiles" id="tiles"></div>
+    </section>
+
+    <section aria-labelledby="h-charts">
+      <div class="section-head">
+        <h2 id="h-charts">Historique</h2>
+        <div class="seg" id="ranges" role="group" aria-label="Période">
+          <button data-h="0.25">15 min</button>
+          <button data-h="1" class="on">1 h</button>
+          <button data-h="6">6 h</button>
+          <button data-h="24">24 h</button>
+          <button data-h="168">7 j</button>
+        </div>
+      </div>
+      <p class="muted small" id="series-info"></p>
+      <div class="charts">
+        <figure><figcaption>Température (°C) et humidité de l'air (%)</figcaption><div class="cv"><canvas id="c-th"></canvas></div></figure>
+        <figure><figcaption>Humidité du sol (valeur brute ADC : plus c'est bas, plus c'est mouillé)</figcaption><div class="cv"><canvas id="c-soil"></canvas></div></figure>
+        <figure><figcaption>Mouvement détecté (par tranche de temps)</figcaption><div class="cv short"><canvas id="c-motion"></canvas></div></figure>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-alerts">
+      <div class="section-head">
+        <h2 id="h-alerts">Alertes</h2>
+        <div class="seg" id="alert-tabs" role="group" aria-label="Filtre des alertes">
+          <button data-tab="open" class="on">À traiter <b id="n-open">0</b></button>
+          <button data-tab="all">Historique</button>
+        </div>
+      </div>
+      <div id="alerts" class="list"></div>
+    </section>
+
+    <section aria-labelledby="h-events">
+      <h2 id="h-events">Événements</h2>
+      <div id="events" class="list"></div>
+    </section>
+  </main>
+
+  <script src="vendor/chart.umd.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
