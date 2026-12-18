@@ -1,0 +1,8 @@
+# Fichiers du dossier backend/ à NE PAS envoyer à Docker lors de la construction
+# (notamment le fichier des mots de passe MQTT).
+mosquitto
+db
+tests
+tools
+**/__pycache__
+.venv

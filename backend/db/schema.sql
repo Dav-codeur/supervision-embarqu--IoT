@@ -52,6 +52,9 @@ CREATE TABLE system_events (
 );
 CREATE INDEX idx_events_device_type_ts
     ON system_events (device_id, event_type, device_ts DESC);
+-- Un même événement redélivré par le broker (QoS 1) n'est enregistré qu'une fois.
+CREATE UNIQUE INDEX uq_events_device_boot_seq
+    ON system_events (device_id, boot_id, seq);
 
 CREATE TABLE anomalies (
     id               BIGSERIAL PRIMARY KEY,

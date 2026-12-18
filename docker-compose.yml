@@ -4,6 +4,7 @@
 #   backend/mosquitto/config/acl
 #   backend/mosquitto/config/passwd   (généré avec mosquitto_passwd, jamais versionné)
 #   backend/db/schema.sql
+#   backend/Dockerfile, backend/requirements.txt, backend/app/...
 #   .env                              (copie de .env.example, jamais versionné)
 
 services:
@@ -29,13 +30,39 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
     ports:
-      - "127.0.0.1:5433:5432"
-      
+      - "127.0.0.1:5432:5432"
     volumes:
       - pg_data:/var/lib/postgresql/data
       - ./backend/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    # Docker interroge régulièrement la base : tant qu'elle ne répond pas, elle est
+    # "unhealthy" et le backend attend (voir depends_on plus bas).
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
-  # Le service backend FastAPI sera ajouté ici en phase 3.
+  # Backend : ingestion MQTT -> PostgreSQL + API REST (http://localhost:8000/docs)
+  api:
+    build: ./backend
+    container_name: api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mosquitto:
+        condition: service_started
+    environment:
+      POSTGRES_HOST: postgres          # nom du service : Docker le résout en adresse IP
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      MQTT_HOST: mosquitto
+      MQTT_PORT: 1883
+      MQTT_USER: ${MQTT_USER}
+      MQTT_PASSWORD: ${MQTT_PASSWORD}
+    ports:
+      - "127.0.0.1:8000:8000"          # accessible depuis ton PC uniquement
 
 volumes:
   mosquitto_data:
