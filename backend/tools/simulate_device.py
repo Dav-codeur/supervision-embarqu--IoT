@@ -7,6 +7,12 @@ Exemples (depuis la racine du projet, avec le broker lancé) :
     python backend/tools/simulate_device.py --password MDP_ESP --count 20
     python backend/tools/simulate_device.py --password MDP_ESP --scenario overheat --count 40
     python backend/tools/simulate_device.py --password MDP_ESP --scenario intrusion
+    python backend/tools/simulate_device.py --password MDP_ESP --scenario visit
+
+Scénarios : overheat (température qui monte), leak (sol qui se mouille), sensor_fault
+(DHT11 débranché), intrusion (mouvement + badge inconnu), visit (badge valide puis mouvement :
+aucune alerte attendue). Pour "visit", le badge A4:7B:19:02 doit être autorisé en base :
+    docker compose exec postgres psql -U <POSTGRES_USER> -d <POSTGRES_DB> -c "INSERT INTO authorized_badges (badge_uid, label) VALUES ('A4:7B:19:02', 'Badge test') ON CONFLICT DO NOTHING;"
 
 Pour joindre le broker depuis ton PC, le port 1883 doit être publié (c'est le cas
 dans docker-compose.yml). Installer la dépendance : pip install aiomqtt
@@ -27,12 +33,17 @@ def make_telemetry(args, boot_id: int, seq: int, started: float, i: int) -> dict
     hum = 45 + 3 * math.sin(i / 30) + random.uniform(-1, 1)
     soil = 2300 + random.randint(-25, 25)
     motion = 1 if random.random() < 0.03 else 0
+    rfid_scenario = args.scenario in ("intrusion", "visit")
+    if rfid_scenario:
+        motion = 0                         # pas de mouvement parasite : on contrôle le scénario
     dht_state, soil_state = "ok", "ok"
 
     if args.scenario == "overheat":        # dérive de température : +0,5 °C par trame
         temp += 0.5 * i
     elif args.scenario == "leak":          # fuite : le capteur de sol se mouille
         soil = max(900, soil - 40 * i)
+    elif args.scenario in ("intrusion", "visit") and i == args.count // 2:
+        motion = 1                         # quelqu'un passe devant le détecteur
     elif args.scenario == "sensor_fault":  # DHT11 débranché
         dht_state = "timeout"
 
@@ -52,7 +63,9 @@ def make_telemetry(args, boot_id: int, seq: int, started: float, i: int) -> dict
             "soil_raw": soil,
             "motion": motion,
         },
-        "sensor_status": {"dht11": dht_state, "soil": soil_state, "pir": "ok"},
+        "sensor_status": {"dht11": dht_state, "soil": soil_state, "pir": "ok",
+                          # Ces scénarios simulent une carte DONT le lecteur RFID est branché
+                          **({"rfid": "ok"} if rfid_scenario else {})},
     }
 
 
@@ -66,7 +79,7 @@ async def main() -> None:
     p.add_argument("--period", type=float, default=1.0, help="secondes entre deux trames")
     p.add_argument("--count", type=int, default=20)
     p.add_argument("--scenario", default="normal",
-                   choices=["normal", "overheat", "leak", "sensor_fault", "intrusion"])
+                   choices=["normal", "overheat", "leak", "sensor_fault", "intrusion", "visit"])
     args = p.parse_args()
 
     boot_id = random.getrandbits(32)
@@ -78,6 +91,13 @@ async def main() -> None:
                               identifier=f"sim-{args.device}") as client:
         await client.publish(f"{base}/status", "online", qos=1, retain=True)
         for i in range(args.count):
+            if args.scenario == "visit" and i == args.count // 2:
+                # Visiteur autorisé : il badge AVANT de passer devant le détecteur
+                event = {"device_id": args.device, "boot_id": boot_id, "seq": seq,
+                         "ts": int(time.time()), "event_type": "rfid_scan",
+                         "data": {"badge_uid": "A4:7B:19:02"}}
+                await client.publish(f"{base}/event", json.dumps(event), qos=1)
+                seq += 1
             frame = make_telemetry(args, boot_id, seq, started, i)
             await client.publish(f"{base}/telemetry", json.dumps(frame), qos=1)
             seq += 1
