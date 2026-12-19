@@ -63,16 +63,19 @@ CREATE TABLE anomalies (
     anomaly_type     TEXT NOT NULL
                      CHECK (anomaly_type IN
                        ('sensor_fault', 'intrusion', 'unknown_badge',
-                        'ml_drift', 'device_offline')),
+                        'ml_drift', 'device_offline', 'threshold')),
     severity         TEXT NOT NULL CHECK (severity IN ('warning', 'critical')),
     score            REAL,
     root_sensors     JSONB,              -- capteurs responsables, ex. ["temperature_c"]
     description      TEXT,
     acknowledged     BOOLEAN NOT NULL DEFAULT FALSE,
     acknowledged_at  TIMESTAMPTZ,
-    acknowledged_by  TEXT
+    acknowledged_by  TEXT,
+    condition_key    TEXT,               -- problème suivi par les règles (ex. threshold:temperature_c)
+    resolved_at      TIMESTAMPTZ         -- renseigné quand le problème a disparu
 );
 CREATE INDEX idx_anomalies_state ON anomalies (acknowledged, detected_at DESC);
+CREATE INDEX idx_anomalies_open ON anomalies (device_id, condition_key) WHERE resolved_at IS NULL;
 
 -- Équipement de départ
 INSERT INTO devices (device_id, label) VALUES ('esp32-node-01', 'Noeud principal');
