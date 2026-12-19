@@ -49,6 +49,7 @@ function ago(iso) {
 }
 
 const TYPE_LABEL = {
+  threshold: "Seuil dépassé",
   sensor_fault: "Capteur défaillant",
   intrusion: "Intrusion",
   unknown_badge: "Badge inconnu",
@@ -263,6 +264,8 @@ function renderAlerts(list, openCount) {
     if (a.acknowledged) parts.push(`Acquittée ${fmtDateTime(a.acknowledged_at)} par ${a.acknowledged_by}`);
     left.append(el("div", "d", parts.join(" — ")));
     it.append(left, el("span", "tag " + a.severity, a.severity === "critical" ? "critique" : "avertissement"));
+    // Le problème a disparu tout seul (valeur redevenue normale), mais l'alerte reste à acquitter.
+    if (a.resolved_at && !a.acknowledged) it.append(el("span", "tag ok", "terminée"));
     if (!a.acknowledged) {
       const b = el("button", "btn", "Acquitter");
       b.type = "button";
