@@ -52,6 +52,11 @@ services:
         condition: service_healthy
       mosquitto:
         condition: service_started
+    # Transmet au conteneur toutes les variables du fichier .env : c'est ainsi qu'on règle
+    # les seuils d'alerte (TEMP_WARN_MAX=32...) sans toucher au code. Les lignes de
+    # "environment" ci-dessous restent prioritaires.
+    env_file:
+      - .env
     environment:
       POSTGRES_HOST: postgres          # nom du service : Docker le résout en adresse IP
       POSTGRES_USER: ${POSTGRES_USER}
