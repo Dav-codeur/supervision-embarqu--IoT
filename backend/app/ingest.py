@@ -127,6 +127,9 @@ class Ingestor:
             self.counters["duplicates"] += 1
             return
         self.counters["telemetry"] += 1
+        if res.alerts:
+            self.counters["alerts"] += res.alerts
+            log.warning("Carte %s : %d alerte(s) créée(s) ou aggravée(s) (seq=%d)", t.device_id, res.alerts, t.seq)
         if res.new_boot:
             log.info("Carte %s : nouveau démarrage (boot_id %d)", t.device_id, t.boot_id)
         if res.lost:

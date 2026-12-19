@@ -15,7 +15,8 @@ from typing import Any, Optional
 
 import asyncpg
 
-from .config import Settings
+from . import alerts
+from .config import Settings, settings as default_settings
 from .models import Event, Telemetry
 
 log = logging.getLogger("db")
@@ -30,6 +31,7 @@ class TelemetryResult:
     inserted: bool      # False = doublon (même device_id, boot_id, seq déjà en base)
     lost: int           # trames manquantes détectées juste avant celle-ci
     new_boot: bool      # la carte a redémarré
+    alerts: int = 0     # alertes créées ou aggravées par les règles sur cette trame
 
 
 @dataclass
@@ -82,6 +84,19 @@ async def migrate(pool: asyncpg.Pool) -> None:
         ON system_events (device_id, boot_id, seq)
         """
     )
+    # Moteur de règles : une alerte est liée à un "problème" (condition_key) et peut être
+    # résolue quand le problème disparaît (resolved_at). Nouveau type d'alerte : threshold.
+    await pool.execute(
+        """
+        ALTER TABLE anomalies ADD COLUMN IF NOT EXISTS condition_key TEXT;
+        ALTER TABLE anomalies ADD COLUMN IF NOT EXISTS resolved_at TIMESTAMPTZ;
+        ALTER TABLE anomalies DROP CONSTRAINT IF EXISTS anomalies_anomaly_type_check;
+        ALTER TABLE anomalies ADD CONSTRAINT anomalies_anomaly_type_check CHECK (anomaly_type IN
+            ('sensor_fault', 'intrusion', 'unknown_badge', 'ml_drift', 'device_offline', 'threshold'));
+        CREATE INDEX IF NOT EXISTS idx_anomalies_open
+            ON anomalies (device_id, condition_key) WHERE resolved_at IS NULL;
+        """
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -110,7 +125,10 @@ async def _touch_device(
     return lost, new_boot
 
 
-async def ingest_telemetry(pool: asyncpg.Pool, t: Telemetry) -> TelemetryResult:
+async def ingest_telemetry(
+    pool: asyncpg.Pool, t: Telemetry, cfg: Optional[Settings] = None
+) -> TelemetryResult:
+    cfg = cfg or default_settings
     async with pool.acquire() as conn:
         # Une transaction = tout réussit ou rien n'est enregistré.
         async with conn.transaction():
@@ -137,7 +155,8 @@ async def ingest_telemetry(pool: asyncpg.Pool, t: Telemetry) -> TelemetryResult:
                 return TelemetryResult(inserted=False, lost=0, new_boot=False)
 
             lost, new_boot = await _touch_device(conn, dev, t.device_id, t.boot_id, t.seq)
-            return TelemetryResult(inserted=True, lost=lost, new_boot=new_boot)
+            raised = await alerts.evaluate_frame(conn, t, cfg)
+            return TelemetryResult(inserted=True, lost=lost, new_boot=new_boot, alerts=raised)
 
 
 async def ingest_event(pool: asyncpg.Pool, e: Event) -> EventResult:
@@ -170,6 +189,19 @@ async def ingest_event(pool: asyncpg.Pool, e: Event) -> EventResult:
                 return EventResult(inserted=False, authorized=authorized)
 
             await _touch_device(conn, dev, e.device_id, e.boot_id, e.seq)
+            if authorized:
+                # Badge valide présenté juste APRÈS un mouvement : la personne était autorisée,
+                # l'alerte d'intrusion levée dans les secondes précédentes est résolue.
+                await conn.execute(
+                    """
+                    UPDATE anomalies
+                    SET resolved_at = now(),
+                        description = description || ' (badge valide présenté ensuite : ' || $3 || ')'
+                    WHERE device_id = $1 AND condition_key = 'intrusion' AND resolved_at IS NULL
+                      AND detected_at >= to_timestamp($2::double precision) - make_interval(secs => $4::float8)
+                    """,
+                    e.device_id, float(e.ts), e.data.badge_uid, float(default_settings.intrusion_window_s),
+                )
             if not authorized:
                 await conn.execute(
                     """
@@ -323,7 +355,9 @@ async def acknowledge_anomaly(
     row = await pool.fetchrow(
         """
         UPDATE anomalies
-        SET acknowledged = TRUE, acknowledged_at = now(), acknowledged_by = $2
+        SET acknowledged = TRUE, acknowledged_at = now(), acknowledged_by = $2,
+            -- une intrusion est un événement ponctuel : l'acquitter la clôt
+            resolved_at = CASE WHEN condition_key = 'intrusion' THEN now() ELSE resolved_at END
         WHERE id = $1 AND NOT acknowledged
         RETURNING *
         """,
